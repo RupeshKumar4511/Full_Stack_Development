@@ -107,7 +107,7 @@ route.get('/api/carts/page/',(req,res)=>{
     const skip = (pageNo-1)*CartLimit;  // pagination formula 
 
     // Works when carts are stored in database
-    // const requestedData = carts.skip(skip).limit(limit)
+    // const requestedData = await carts.find({}).skip(skip).limit(limit)
 
     const data = carts.slice(skip,skip+limit);
     res.send(data);
