@@ -13,10 +13,10 @@ app.get('/',(req,res)=>{
     res.send({msg:"you have  global auth"})
 })
 
-app.get('/',app.use(basicAuth({
+app.get('/',basicAuth({
     users:{testuser:"test@123"},
     challenge:true
-})),(req,res)=>{
+}),(req,res)=>{
     res.send({msg:"you have route level auth"})
 })
 

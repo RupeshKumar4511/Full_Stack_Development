@@ -45,27 +45,38 @@ All type of HTTP requests are supported.
 <br>
 Built-in Image Optimization (next/image)
 <br>
+next/image is a built-in component (<Image />) that extends the standard HTML <img> element to automatically optimize images for performance.
+<br>
 <b>Static Site Generation</b>
 <br>
 A rendering method where HTML pages are generated at build time, not when a user requests them.
 <br>
-If the data doesn’t change often in a page, Next.js can generate that page once at build time.
+If the data doesn't change often in a page, Next.js can generate that page once at build time.
 <br>
 <b>Automatic Code Splitting</b>
 <br>
 Only loads the JavaScript needed for a page.
 <br>
+In Next.js we can categories components into client-side component and 
+server-side component. Bydefault It uses React Server Component.
+<Br>
+We can make a component as client-side component by writing "use client" on the top of code. 
+<br>
+Server side component only rendered on server side but the client side component is pre-rendered on server side and then hydrated on client side which means the part of client side which does not require browser interactivity that part is pre-rendered at server and left space as placeholder for that part which requires browser interactivity and that part is rendered on browsser only.
+<br>
 <b>Server Side Rendering</b>
 <br>
-It uses React Server Component
+Bydefault It uses React Server Component.
 <br>
-To fetch data directly from database
+Automatic Request Deduplication : To fetch data directly from database
 <br>
 No extra API calls required
 <br>
 Less JavaScript sent to browser
 <br>
-Better performance
+Better performance and optimize SEO
+<br>
+File based Routing : No need to install react router. It provides inbuilt routing through file-based routing.
 <br>
 <b>Middleware Support</b>
 <br>
@@ -82,6 +93,325 @@ Rate limiting
 <b>Easy Deployment</b>
 <br>
 Optimized for deployment on: Vercel and AWS and Docker.
+<br>
+Turbopack(stable) : Default bundler for all apps with upto 5-10x faster Fast Refresh, and 2-5x faster builds. 
+<br>
+Turbopack File System Cashing(beta) : Even faster startup and compiles times for the largest apps. 
+<br>
+To enable Turbopack featuers : 
+we need to configure next.config.ts file : 
+<br>
+
+```bash 
+
+const nextConfig: NextConfig = {
+  experimental:{
+    turbopackFileSystemCacheForDev : true,
+  }
+};
+
+```
+<br>
+React Compiler Suppor(stable) : Built-in integration for automatic memoization. It actually does the job of useMemo and useCallback hook(in react). For this we need to install a plugin and configure next.config.ts file
+<Br>
+
+```bash 
+# install plugin
+npm i babel-plugin-react-compiler@latest
+
+# configure next.js 
+const nextConfig: NextConfig = {
+  reactCompiler : true,
+  experimental:{
+    turbopackFileSystemCacheForDev : true,
+  }
+};
+
+```
+
+# HMR (Hot Module Replacement) 
+It is a development feature in modern bundlers (like Turbopack, Vite, and Webpack) that updates modules in a running application in real time without doing a full page reload.
+
+# Built-in module 
+next/server is a built-in module that provides server-only helper classes and functions for handling incoming HTTP requests and crafting responses
+<br>
+
+
+# Bracket Comparison in Next.js
+
+• [id] (Required single param): Matches /users/123, 404s on /users.
+<br>
+• [...id] (Required catch-all): Matches /users/123 and /users/123/posts, 404s on /users.
+<br>
+• [[...id]] (Optional catch-all): Matches /users AND /users/123 AND /users/123/posts.
+
+# Imp Point about Caching
+We can explicity marks Routes,components and functions to be cached by simply writing "use cache". 
+<Br>
+We can define it on file level, route level and function level.
+<Br>
+We can also define the life of cache using method "cacheLife". It controls when to clear. 
+<br>
+We can also use cacheTag("my-data"). It controls what to clear.
+<Br>
+We can revalidate using "revalidated()" and "revalidateTag()". 
+<Br>
+
+# Partial Pre Rendering : 
+Partial Prerendering (PPR) is a rendering model in Next.js that lets us combine static and dynamic content on the exact same route.
+<Br>
+This gives more control over caching. 
+<br>
+Instead of forcing an entire page to be either 100% static (fast load, stale data) or 100% dynamic (fresh data, slower initial load), PPR serves an instant static HTML shell at build time while streaming in dynamic sections on the same HTTP request.
+<br>
+Imagine an e-commerce product page:
+1. Static Shell (Instant): The navigation bar, product title, images, and description are pre-rendered into static HTML and served immediately from a CDN edge.
+<Br>
+2. Dynamic Holes (Streamed): Personalized sections—like the user's shopping cart count or live inventory—are wrapped in React <Suspense> boundaries. The static shell shows a fallback skeleton for those spots while the server fetches fresh data and streams the real UI in as soon as it is ready.
+<Br>
+To enable PPR : 
+<Br>
+
+```bash 
+const nextConfig: NextConfig = {
+  cacheComponents : true, // To cache components. By default it is false
+};
+```
+
+# Build Adapters API (alpha) : 
+Create custom adapters to modify the build process. 
+<Br>
+It modifies our next.js config and optimize the findal build outputs and adjust how our app runs.
+<Br>
+Deployment efficeint. 
+<br>
+
+# SEO Implementation Guide in Next.js (App Router)
+
+Next.js renders pages on the server by default, ensuring search engine crawlers receive complete HTML `<head>` tags immediately without needing to execute client-side JavaScript.
+
+This guide covers the **two primary ways** to implement metadata in the Next.js App Router, along with essential technical SEO files (`robots.ts` and `sitemap.ts`).
+
+---
+
+## Table of Contents
+- [1. Method 1: Config-Based Static Metadata (`metadata`)](#1-method-1-config-based-static-metadata-metadata)
+- [2. Method 2: Dynamic Metadata (`generateMetadata`)](#2-method-2-dynamic-metadata-generatemetadata)
+- [3. Comparison: Static vs. Dynamic Metadata](#3-comparison-static-vs-dynamic-metadata)
+- [4. Essential Technical SEO Files](#4-essential-technical-seo-files)
+
+---
+
+## 1. Method 1: Config-Based Static Metadata (`metadata`)
+
+Use this approach for pages whose content and SEO tags do not change per request (e.g., Home, About, Pricing, Contact).
+
+### Step 1: Configure Global Defaults in Root Layout
+Define `metadataBase` and a `title.template` in `app/layout.tsx` so child routes automatically inherit your brand suffix and base URL.
+
+```tsx
+// app/layout.tsx
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  metadataBase: new URL('https://example.com'),
+  title: {
+    default: 'Acme Store | Modern Tech Gear',
+    template: '%s | Acme Store', // Child titles become "About Us | Acme Store"
+  },
+  description: 'Shop high-performance developer accessories and workspace gear.',
+  keywords: ['developer gear', 'mechanical keyboards', 'desk setup'],
+  openGraph: {
+    title: 'Acme Store | Modern Tech Gear',
+    description: 'Shop high-performance developer accessories and workspace gear.',
+    url: 'https://example.com',
+    siteName: 'Acme Store',
+    images: [
+      {
+        url: '/og-home.png', // Resolves to https://example.com
+        width: 1200,
+        height: 630,
+        alt: 'Acme Store Banner',
+      },
+    ],
+    type: 'website',
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+### Step 2: Override Metadata on Specific Static Pages
+Export a `metadata` object in any child `page.tsx` file. Next.js shallow-merges it with the root layout metadata.
+
+```tsx
+// app/about/page.tsx
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'About Us', // Renders as: <title>About Us | Acme Store</title>
+  description: 'Learn about our mission to build ergonomic developer tools.',
+  alternates: {
+    canonical: '/about', // Prevents duplicate URL indexing
+  },
+};
+
+export default function AboutPage() {
+  return (
+    <main>
+      <h1>About Acme Store</h1>
+    </main>
+  );
+}
+```
+
+---
+
+## 2. Method 2: Dynamic Metadata (`generateMetadata`)
+
+Use this approach for dynamic routes—such as blog posts (`/blog/[slug]`), product pages (`/products/[id]`), or user profiles—where SEO tags depend on route parameters or API/database responses.
+
+> **Note (Next.js 15+):** `params` and `searchParams` are asynchronous Promises and must be awaited.
+
+```tsx
+// app/blog/[slug]/page.tsx
+import type { Metadata } from 'next';
+
+type Props = {
+  params: Promise<{ slug: string }>;
+};
+
+// 1. Fetch data and return dynamic metadata
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+
+  // Next.js automatically deduplicates identical fetch() calls across generateMetadata and the page
+  const post = await fetch(`https://example.com{slug}`).then((res) =>
+    res.json()
+  );
+
+  if (!post) {
+    return {
+      title: 'Post Not Found',
+      robots: { index: false },
+    };
+  }
+
+  return {
+    title: post.title,
+    description: post.excerpt,
+    alternates: {
+      canonical: `/blog/${slug}`,
+    },
+    openGraph: {
+      title: post.title,
+      description: post.excerpt,
+      type: 'article',
+      publishedTime: post.publishedAt,
+      authors: [post.authorName],
+      images: [
+        {
+          url: post.coverImageUrl,
+          width: 1200,
+          height: 630,
+          alt: post.title,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: post.title,
+      description: post.excerpt,
+      images: [post.coverImageUrl],
+    },
+  };
+}
+
+// 2. Render the page using the same data
+export default async function BlogPostPage({ params }: Props) {
+  const { slug } = await params;
+  const post = await fetch(`https://example.com{slug}`).then((res) =>
+    res.json()
+  );
+
+  return (
+    <article>
+      <h1>{post.title}</h1>
+      <p>{post.content}</p>
+    </article>
+  );
+}
+```
+
+> **Performance Tip:** If you use an ORM (such as Prisma or Drizzle) instead of `fetch()`, wrap your database query in React's `cache()` function so `generateMetadata` and the page component share the result without querying the database twice.
+
+---
+
+## 3. Comparison: Static vs. Dynamic Metadata
+
+| Feature | Method 1: `export const metadata` | Method 2: `export async function generateMetadata` |
+| :--- | :--- | :--- |
+| **Best For** | Static pages (Home, Pricing, FAQ, Contact) | Dynamic routes (`/blog/[slug]`, `/product/[id]`) |
+| **Data Source** | Hardcoded strings and objects | APIs, databases, CMS, or URL `params` |
+| **Execution** | Evaluated at build time | Evaluated at build time (SSG) or request time (SSR) |
+| **Coexistence** | Cannot export both in the same file | Cannot export both in the same file |
+
+---
+
+## 4. Essential Technical SEO Files
+
+Place these special route files inside your `app/` directory so search engines can discover and crawl your site properly.
+
+### `app/robots.ts`
+Defines crawler access rules and points bots to your XML sitemap.
+
+```ts
+import type { MetadataRoute } from 'next';
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: {
+      userAgent: '*',
+      allow: '/',
+      disallow: ['/admin/', '/api/'],
+    },
+    sitemap: 'https://example.com',
+  };
+}
+```
+
+### `app/sitemap.ts`
+Dynamically generates `/sitemap.xml` containing both static and dynamic URLs.
+
+```ts
+import type { MetadataRoute } from 'next';
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const posts = await fetch('https://example.com').then((r) => r.json());
+
+  const blogUrls = posts.map((post: { slug: string; updatedAt: string }) => ({
+    url: `https://example.com{post.slug}`,
+    lastModified: new Date(post.updatedAt),
+  }));
+
+  return [
+    { url: 'https://example.com', lastModified: new Date() },
+    { url: 'https://example.com', lastModified: new Date() },
+    ...blogUrls,
+  ];
+}
+```
+
 
 # Prisma ORM schema : 
 

@@ -1,7 +1,7 @@
 import mongoose from 'mongoose'
 import { NextResponse } from 'next/server';
 
-const MONGODB_URL = process.env.MONGODB_URL;
+const MONGODB_URL:string = process.env.MONGODB_URL as string;
 
 
 const connection = async () => {
@@ -18,7 +18,7 @@ const connection = async () => {
     }
 
     try {
-        const connect = await mongoose.connect(MONGODB_URL!)
+        const connect = await mongoose.connect(MONGODB_URL)
         if (connect) {
             console.log("Database Connected");
         }
