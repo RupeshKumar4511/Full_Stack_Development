@@ -146,7 +146,7 @@ next/server is a built-in module that provides server-only helper classes and fu
 • [[...id]] (Optional catch-all): Matches /users AND /users/123 AND /users/123/posts.
 
 # Imp Point about Caching
-We can explicity marks Routes,components and functions to be cached by simply writing "use cache". 
+We can explicity marks Routes,components and functions to be cached by simply writing "use cache" diective. 
 <Br>
 We can define it on file level, route level and function level.
 <Br>
@@ -411,6 +411,84 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 }
 ```
+
+# Next.js Server Actions
+
+A **Server Action** in Next.js is an asynchronous function that executes securely on the server, allowing you to handle form submissions and data mutations directly from your React components without manually creating API endpoints.
+
+Under the hood, Next.js turns a Server Action into a hidden HTTP `POST` endpoint. When triggered from the browser, Next.js executes the function on the server and can return both data and updated UI in a single network roundtrip.
+
+---
+
+## How to Create a Server Action
+
+You define a Server Action using the `'use server'` directive in one of two ways:
+
+### 1. In a Separate File (Recommended for Client & Server Components)
+Place `'use server'` at the very top of a file to mark all exported functions as Server Actions.
+
+```typescript
+// app/actions.ts
+'use server'
+
+import { revalidatePath } from 'next/cache'
+
+export async function createTodo(formData: FormData) {
+  const title = formData.get('title') as string
+  
+  // Mutate data directly (e.g., database call)
+  await db.todo.create({ data: { title } })
+  
+  // Purge cached data and update the UI in one roundtrip
+  revalidatePath('/todos')
+}
+```
+
+### 2. Inline Inside a Server Component
+Place `'use server'` at the top of an `async` function body inside a Server Component.
+
+```tsx
+// app/page.tsx
+export default function Page() {
+  async function handleSubmit(formData: FormData) {
+    'use server'
+    // Server-side logic here
+  }
+
+  return (
+    <form action={handleSubmit}>
+      <input name="title" type="text" required />
+      <button type="submit">Add</button>
+    </form>
+  )
+}
+```
+
+---
+
+## How to Invoke a Server Action
+
+* **HTML Forms (`<form action={...}>`):** Automatically passes a `FormData` object to your action and supports progressive enhancement (works even before JavaScript loads).
+* **Buttons (`<button formAction={...}>`):** Lets a single form trigger different actions depending on which button is clicked.
+* **Event Handlers (`onClick`, `onChange`):** Call the imported action directly inside a Client Component event handler (often paired with `useTransition` for pending states).
+* **Form State & Loading (`useActionState`):** Wrap your action in React's `useActionState` hook on the client to track `isPending` states and handle validation errors returned by the server.
+
+---
+
+## Key Behaviors & Best Practices
+
+* **Single-Roundtrip Revalidation:** Calling `revalidatePath()`, `revalidateTag()`, `cookies().set()`, or `redirect()` inside an action automatically updates the server cache and streams the refreshed UI back to the browser in the exact same request.
+* **Treat Every Action as a Public Endpoint:** Even though Next.js obfuscates the route with an encrypted action ID, anyone can send a raw `POST` request to it. Always verify user authentication/authorization and validate inputs (e.g., with Zod) *inside* the function.
+* **Sequential Client Execution:** Next.js queues Server Actions on the client one at a time to keep UI updates consistent. Avoid using `Promise.all` on the client to run multiple Server Actions in parallel; instead, perform parallel work inside a single Server Action or use Route Handlers for read-only data fetching.
+
+---
+
+
+
+
+## Resources
+
+* [Official Next.js Server Actions Guide](https://nextjs.org)
 
 
 # Prisma ORM schema : 
