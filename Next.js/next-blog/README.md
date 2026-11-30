@@ -412,6 +412,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 }
 ```
 
+# Static Image Structure for SEO 
+
+```bash 
+
+├── public/
+│   └── images/                     # Root folder for standard static images
+│       ├── blog/                   # Categorized by content section (not by date)
+│       │   └── nextjs-seo-architecture.webp
+│       ├── products/               # Descriptive, keyword-rich filenames
+│       │   └── ergonomic-office-chair-black.webp
+│       └── brand/                  # Logos and static marketing graphics
+│           └── company-logo.svg
+└── src/
+    ├── app/
+    │   ├── favicon.ico             # Automatically mapped to <link rel="icon">
+    │   ├── icon.png                # App icon (auto-generates size/type tags)
+    │   ├── apple-icon.png          # Apple touch icon
+    │   ├── opengraph-image.png     # Default fallback social sharing image (1200x630)
+    │   └── twitter-image.png       # Default X/Twitter card image
+    └── assets/                     # (Optional) Static images imported directly into JS/TS
+        └── hero-banner.webp        # Bundled with content hashes for instant cache-busting
+
+```
+
 # Next.js Server Actions
 
 A **Server Action** in Next.js is an asynchronous function that executes securely on the server, allowing you to handle form submissions and data mutations directly from your React components without manually creating API endpoints.
