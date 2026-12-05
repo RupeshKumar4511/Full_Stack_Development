@@ -436,6 +436,387 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
 ```
 
+# AEO & GEO Guide for Next.js
+
+A practical guide to **Answer Engine Optimization (AEO)** and **Generative Engine Optimization (GEO)**, with a step-by-step implementation for a Next.js (App Router) application.
+
+---
+
+## Table of Contents
+
+1. [Basics](#1-basics)
+2. [How AI answer systems work](#2-how-ai-answer-systems-work)
+3. [Practical tactics](#3-practical-tactics)
+4. [Implementation in Next.js](#4-implementation-in-nextjs)
+5. [Measuring results](#5-measuring-results)
+6. [Checklist](#6-checklist)
+7. [Caveats](#7-caveats)
+8. [References](#8-references)
+
+---
+
+## 1. Basics
+
+### SEO vs AEO vs GEO
+
+| | SEO | AEO | GEO |
+|---|---|---|---|
+| **Full name** | Search Engine Optimization | Answer Engine Optimization | Generative Engine Optimization |
+| **Goal** | Rank in a list of links | Be chosen as the direct answer | Be cited or mentioned in an AI-synthesized answer |
+| **Where it shows** | Google / Bing results pages | Featured snippets, AI Overviews, voice assistants | ChatGPT, Perplexity, Gemini, Claude, Copilot |
+| **Main metric** | Position, CTR | Answer / snippet presence | Citation share, brand mentions |
+
+- **AEO** is the broad discipline: make your content the source of a direct answer, whether from a snippet, a voice assistant or an AI chatbot.
+- **GEO** is the generative-AI side of that. The term comes from a 2024 research paper (see [References](#8-references)) describing a black-box approach where site owners edit their content to increase its visibility in generative engine responses.
+- In practice the two overlap heavily, and both build on SEO fundamentals. Google itself says its AI features are rooted in core Search ranking and quality systems and that no special extra optimization is required to appear in AI Overviews or AI Mode.
+
+---
+
+## 2. How AI answer systems work
+
+Most generative engines follow the same pattern:
+
+1. **Retrieve**: a search step finds relevant pages (often fanning one question out into several sub-queries).
+2. **Generate**: an LLM writes an answer from the retrieved sources.
+3. **Cite**: some sources are linked or mentioned.
+
+What follows from this:
+
+- If your page isn't **crawlable and indexable**, it can't be retrieved.
+- If the answer isn't **easy to extract**, it won't be quoted.
+- If your claims aren't **specific and credible**, another source gets cited.
+
+---
+
+## 3. Practical tactics
+
+### Content tactics
+
+| Tactic | How |
+|---|---|
+| **Answer first** | Put a 1–2 sentence direct answer right under each heading, then elaborate. |
+| **Question-style headings** | Use H2/H3 phrased like real queries ("What is AEO?"). |
+| **Extractable formats** | Use lists, tables, short paragraphs, step-by-step sections. |
+| **Statistics, quotes, sources** | The GEO paper found that adding credible quotations, statistics and cited sources boosted visibility by up to roughly 40% in its tests. |
+| **Don't keyword-stuff** | The same paper found keyword stuffing gave minimal or no benefit. |
+| **Original value** | Unique data, first-hand experience and expert insight beat commodity content. |
+| **Consistent entities** | Use the same brand, product and author names everywhere. |
+| **Trust signals** | Author bylines, publish and updated dates, About and Contact pages. |
+| **Freshness** | Keep key pages updated and `lastModified` accurate. |
+| **Off-site presence** | AI answers also draw on forums, videos, reviews and social content, so be present where your audience discusses your topic. |
+
+### Technical tactics
+
+- Server-render or statically generate content pages.
+- Add accurate **JSON-LD** structured data that matches the visible content.
+- Allow crawling in `robots.txt` and in any CDN/WAF settings.
+- Provide a clean **sitemap** and strong internal linking.
+- Keep important content as real HTML text, not hidden behind JS or images.
+- Maintain good page experience and Core Web Vitals.
+
+---
+
+## 4. Implementation in Next.js
+
+All examples use the **App Router** with TypeScript.
+
+### Step 1: Render on the server
+
+Many AI crawlers do not execute JavaScript. Use Server Components, SSG or ISR for content pages, and avoid injecting JSON-LD from client components or `useEffect`.
+
+**Test:** open the page with *View Source* (not Inspect) and search for `application/ld+json`. If it's there, crawlers can see it.
+
+### Step 2: Metadata and canonical URLs
+
+```tsx
+// app/blog/[slug]/page.tsx
+import type { Metadata } from 'next'
+import { getPost } from '@/lib/posts'
+
+export async function generateMetadata(
+  { params }: { params: Promise<{ slug: string }> }
+): Promise<Metadata> {
+  const { slug } = await params
+  const post = await getPost(slug)
+
+  return {
+    title: post.title,
+    description: post.summary,
+    alternates: { canonical: `https://example.com/blog/${slug}` },
+    openGraph: {
+      type: 'article',
+      title: post.title,
+      description: post.summary,
+      publishedTime: post.publishedAt,
+      modifiedTime: post.updatedAt,
+      authors: [post.author.name],
+    },
+  }
+}
+```
+
+### Step 3: Reusable, safe JSON-LD component
+
+Use a plain `<script>` tag (not `next/script`) and escape `<` to prevent XSS.
+
+```bash
+npm i -D schema-dts
+```
+
+```tsx
+// components/json-ld.tsx
+import type { Thing, WithContext } from 'schema-dts'
+
+export function JsonLd<T extends Thing>({ data }: { data: WithContext<T> }) {
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify(data).replace(/</g, '\\u003c'),
+      }}
+    />
+  )
+}
+```
+
+### Step 4: Organization schema (site-wide)
+
+```tsx
+// app/layout.tsx
+import { JsonLd } from '@/components/json-ld'
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <JsonLd
+          data={{
+            '@context': 'https://schema.org',
+            '@type': 'Organization',
+            name: 'Example Inc',
+            url: 'https://example.com',
+            logo: 'https://example.com/logo.png',
+            sameAs: [
+              'https://www.linkedin.com/company/example',
+              'https://x.com/example',
+            ],
+          }}
+        />
+        {children}
+      </body>
+    </html>
+  )
+}
+```
+
+### Step 5: Article and FAQ schema (per page)
+
+```tsx
+// app/blog/[slug]/page.tsx
+import { JsonLd } from '@/components/json-ld'
+import { getPost } from '@/lib/posts'
+
+export default async function Page(
+  { params }: { params: Promise<{ slug: string }> }
+) {
+  const { slug } = await params
+  const post = await getPost(slug)
+
+  return (
+    <article>
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'Article',
+          headline: post.title,
+          description: post.summary,
+          datePublished: post.publishedAt,
+          dateModified: post.updatedAt,
+          mainEntityOfPage: `https://example.com/blog/${slug}`,
+          author: { '@type': 'Person', name: post.author.name, url: post.author.url },
+          publisher: { '@type': 'Organization', name: 'Example Inc' },
+        }}
+      />
+
+      {post.faqs.length > 0 && (
+        <JsonLd
+          data={{
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: post.faqs.map((f) => ({
+              '@type': 'Question',
+              name: f.question,
+              acceptedAnswer: { '@type': 'Answer', text: f.answer },
+            })),
+          }}
+        />
+      )}
+
+      <h1>{post.title}</h1>
+      <p>{post.summary}</p> {/* answer-first intro */}
+      {/* ...body, with question-style headings, lists and tables... */}
+
+      {post.faqs.map((f) => (
+        <section key={f.question}>
+          <h2>{f.question}</h2>
+          <p>{f.answer}</p>
+        </section>
+      ))}
+    </article>
+  )
+}
+```
+
+> **Rule:** structured data must match what is visibly on the page. Never mark up content users can't see.
+
+Other useful types: `Person` (author pages), `Product`, `BreadcrumbList`, `HowTo`, `LocalBusiness`, `SoftwareApplication`.
+
+### Step 6: `robots.ts` (AI crawlers)
+
+```ts
+// app/robots.ts
+import type { MetadataRoute } from 'next'
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: [
+      { userAgent: '*', allow: '/', disallow: ['/api/', '/admin/'] },
+      // Optional explicit rules for AI search/user-fetch bots:
+      {
+        userAgent: ['OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'ClaudeBot'],
+        allow: '/',
+      },
+      // Example: opt out of training-only crawlers
+      // { userAgent: ['GPTBot', 'Google-Extended', 'CCBot'], disallow: '/' },
+    ],
+    sitemap: 'https://example.com/sitemap.xml',
+  }
+}
+```
+
+- Vendors often run **separate bots** for training, search indexing and user-triggered fetches. Blocking one doesn't necessarily block the others.
+- Bot names change, so verify against each vendor's current documentation.
+- Also check your CDN/WAF (e.g. Cloudflare bot rules), which can block crawlers even when `robots.txt` allows them.
+
+### Step 7: `sitemap.ts`
+
+```ts
+// app/sitemap.ts
+import type { MetadataRoute } from 'next'
+import { getAllPosts } from '@/lib/posts'
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const posts = await getAllPosts()
+
+  return [
+    { url: 'https://example.com', lastModified: new Date() },
+    ...posts.map((p) => ({
+      url: `https://example.com/blog/${p.slug}`,
+      lastModified: p.updatedAt, // keep accurate
+    })),
+  ]
+}
+```
+
+### Step 8 (optional): `llms.txt`
+
+A proposed Markdown index of your key pages for LLMs. No major engine has confirmed it as a ranking or citation signal, so treat it as optional and low-cost.
+
+```ts
+// app/llms.txt/route.ts
+export const dynamic = 'force-static'
+
+export function GET() {
+  const body = `# Example Inc
+> One-line description of what you do.
+
+## Key pages
+- [Pricing](https://example.com/pricing): Plans and costs
+- [Docs](https://example.com/docs): Product documentation
+- [Blog](https://example.com/blog): Guides and articles
+`
+  return new Response(body, {
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  })
+}
+```
+
+### Step 9: Validate
+
+- [Rich Results Test](https://search.google.com/test/rich-results)
+- [Schema Markup Validator](https://validator.schema.org)
+- View Source check for `application/ld+json`
+- Google Search Console URL Inspection to confirm indexing
+
+---
+
+## 5. Measuring results
+
+| Method | What it tells you |
+|---|---|
+| **Google Search Console** | Indexing status plus generative-AI appearance insights (impressions and share in AI features). |
+| **Analytics referrers** | Visits from `chatgpt.com`, `perplexity.ai`, `gemini.google.com`, `copilot.microsoft.com`, etc. |
+| **Server logs** | Which AI bots crawl you, and how often. |
+| **Manual prompt testing** | Run your target questions monthly and record whether you're cited or mentioned. |
+
+Remember that GEO gains reported in research measure **citation share**, not guaranteed clicks.
+
+---
+
+## 6. Checklist
+
+- [ ] Content pages are server-rendered or static
+- [ ] Unique title, description and canonical URL on every page
+- [ ] Organization schema site-wide; Article/FAQ/Product/etc. per page
+- [ ] JSON-LD rendered server-side and matching visible content
+- [ ] Answer-first intros and question-style headings
+- [ ] Original stats, quotes and named sources
+- [ ] Author bylines and accurate published/updated dates
+- [ ] `robots.ts` and `sitemap.ts` configured
+- [ ] No accidental blocking by CDN/WAF
+- [ ] Internal links use real `<a>`/`next/link`; key content in HTML text
+- [ ] Measurement in place (Search Console, referrers, prompt tests)
+
+---
+
+## 7. Caveats
+
+- **Google says there's no secret trick.** Its guidance is that SEO fundamentals and genuinely helpful, unique content are what matter for AI features.
+- **Schema isn't a magic lever.** Vendor blogs often claim large lifts from FAQ schema. Treat those as marketing figures rather than independent evidence.
+- **FAQ rich results** are restricted in classic Google search, but FAQ markup is harmless and still clarifies structure.
+- **Each AI engine behaves differently** and none publishes its full rules, so test on your own topics.
+- **Research findings vary by domain.** What helped in one category in the GEO paper may not help in yours.
+
+---
+
+## 8. References
+
+**Research**
+1. Aggarwal et al., *GEO: Generative Engine Optimization* (KDD 2024), the original GEO paper
+   https://arxiv.org/abs/2311.09735 · project page: https://geo-optim.github.io/GEO/
+
+**Google (official guidance)**
+2. Optimizing your website for generative AI features on Google Search
+   https://developers.google.com/search/docs/fundamentals/ai-optimization-guide
+3. AI features and your website
+   https://developers.google.com/search/docs/appearance/ai-features
+4. Top ways to ensure your content performs well in Google's AI experiences
+   https://developers.google.com/search/blog/2025/05/succeeding-in-ai-search
+
+**AEO practice**
+5. HubSpot, *What is answer engine optimization (AEO)?*
+   https://blog.hubspot.com/marketing/answer-engine-optimization
+
+**Next.js implementation**
+6. Next.js docs, *How to implement JSON-LD in your Next.js application*
+   https://nextjs.org/docs/app/guides/json-ld
+7. freeCodeCamp, *JSON-LD structured data in Next.js App Router*
+   https://www.freecodecamp.org/news/nextjs-json-ld-structured-data
+
+**Tools**
+8. Rich Results Test: https://search.google.com/test/rich-results
+9. Schema Markup Validator: https://validator.schema.org
+10. `schema-dts` (TypeScript types for Schema.org): https://github.com/google/schema-dts
 # Next.js Server Actions
 
 A **Server Action** in Next.js is an asynchronous function that executes securely on the server, allowing you to handle form submissions and data mutations directly from your React components without manually creating API endpoints.
